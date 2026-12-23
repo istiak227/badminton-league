@@ -435,8 +435,8 @@
 </div>
 
 <script>
-  // Paste your Google Apps Script Web App URL here so everyone on the single GitHub Pages link sees the same saved scores.
-  const SYNC_URL = https://script.google.com/macros/s/AKfycbyjmfkAWsu14kZDYEvrfv4y4WOq_U2ZRlKL8d3KRGhlDb11AUBQ8I8WxnABc_1nyRLTXw/exec
+  // Replace with your real Google Apps Script Web App URL ending in /exec
+  const SYNC_URL = 'https://script.google.com/macros/s/AKfycbzBcINZjX6TDbFhHnHSu1P7Kk_e1ws0LcrgiU8ccOkPXkD3n1HB8HqnVaG4508ryIuy/exec';
 
   const DEFAULT_T1 = ['ইশতিয়াক (Ishtiaq)', 'মোয়াজ (Moaz)', 'জিদান (Zidan)', 'রেহান (Rehan)', 'সাকিব (Sakib)', 'তৌসিফ (Tousif)'];
   const DEFAULT_T2 = ['সাঈদ (Saeed)', 'ফাইয়াম (Faiyam)', 'রিয়াম (Riyam)', 'আরাফাত (Arafat)', 'মুদুল (Mudul)', 'রাব্বি (Rabbi)'];
@@ -490,7 +490,13 @@
       const raw = localStorage.getItem(LOCAL_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && parsed.team1 && parsed.team2) state = parsed;
+        if (parsed && Array.isArray(parsed.team1) && Array.isArray(parsed.team2)) {
+          state = {
+            team1: parsed.team1,
+            team2: parsed.team2,
+            scores: parsed.scores && typeof parsed.scores === 'object' ? parsed.scores : {}
+          };
+        }
       }
     } catch (e) {}
   }
@@ -502,19 +508,25 @@
   }
 
   async function loadRemoteState() {
-    if (!SYNC_URL) {
-      showToast('Showing saved browser data (add SYNC_URL for shared live updates).');
+    if (!SYNC_URL || SYNC_URL.includes('mytokenexec')) {
+      showToast('Showing saved browser data (set your real /exec SYNC_URL).');
       return;
     }
     try {
       const res = await fetch(SYNC_URL, { cache: 'no-store' });
-      if (!res.ok) throw new Error();
+      if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
-      if (data && data.team1 && data.team2) {
-        state = data;
+      if (data && Array.isArray(data.team1) && Array.isArray(data.team2)) {
+        state = {
+          team1: data.team1,
+          team2: data.team2,
+          scores: data.scores && typeof data.scores === 'object' ? data.scores : {}
+        };
         saveLocal();
         renderAll();
         showToast('Synced latest scoreline.');
+      } else if (data && data.empty) {
+        showToast('No remote scores saved yet.');
       }
     } catch (e) {
       showToast('Could not refresh; showing cached copy.');
@@ -523,7 +535,7 @@
 
   async function saveAndLock() {
     saveLocal();
-    if (SYNC_URL) {
+    if (SYNC_URL && !SYNC_URL.includes('mytokenexec')) {
       try {
         const res = await fetch(SYNC_URL, {
           method: 'POST',
@@ -540,7 +552,7 @@
         showToast('Saved locally; server sync failed.');
       }
     } else {
-      showToast('Saved locally (add SYNC_URL so others see it).');
+      showToast('Saved locally (set your real /exec SYNC_URL so others see it).');
     }
     editMode = false;
     adminPass = '';
