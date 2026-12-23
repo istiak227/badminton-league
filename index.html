@@ -26,7 +26,7 @@
       background: var(--bg);
       color: var(--text);
       line-height: 1.5;
-      padding-bottom: 70px;
+      padding-bottom: 75px;
     }
 
     .container { max-width: 1080px; margin: 0 auto; padding: 16px; }
@@ -44,12 +44,12 @@
     }
     header p { color: var(--muted); font-size: 0.92rem; }
 
-    .share-bar {
+    .control-bar {
       background: #0f172a;
       border-bottom: 1px solid var(--border);
       padding: 12px 16px;
     }
-    .share-bar-inner {
+    .control-bar-inner {
       max-width: 1080px;
       margin: 0 auto;
       display: flex;
@@ -58,7 +58,7 @@
       align-items: center;
       justify-content: space-between;
     }
-    .status-pill {
+    .lock-pill {
       display: inline-flex;
       align-items: center;
       gap: 7px;
@@ -66,10 +66,11 @@
       font-weight: 700;
       padding: 5px 12px;
       border-radius: 999px;
-      border: 1px solid rgba(34,197,94,0.45);
+      border: 1px solid var(--border);
       background: var(--surface);
-      color: #86efac;
     }
+    .lock-pill.locked { color: #fde68a; border-color: rgba(245,158,11,0.45); }
+    .lock-pill.unlocked { color: #86efac; border-color: rgba(34,197,94,0.45); }
     .toast {
       font-size: 0.8rem;
       color: #86efac;
@@ -143,7 +144,9 @@
       transition: all 0.15s ease;
     }
     button:hover:not(:disabled) { background: #293a61; border-color: #47629e; }
-    button:disabled { opacity: 0.35; cursor: not-allowed; }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    button.primary { background: #1d4ed8; border-color: #3b82f6; color: #fff; }
+    button.primary:hover:not(:disabled) { background: #2563eb; }
     button.green { background: #15803d; border-color: #22c55e; color: #fff; }
     button.green:hover:not(:disabled) { background: #16a34a; }
     button.danger { border-color: #7f1d1d; color: #fca5a5; }
@@ -197,6 +200,7 @@
       border-radius: 6px;
       font-size: 0.92rem;
     }
+    .player-row input:disabled { opacity: 0.85; background: rgba(11, 17, 32, 0.35); }
     .player-row input:focus { outline: none; border-color: var(--t1); }
     .rank-btns { display: flex; gap: 4px; }
     .rank-btns button { padding: 4px 8px; font-size: 0.75rem; }
@@ -271,6 +275,7 @@
       background: var(--bg);
       color: #fff;
     }
+    .score-input:disabled { opacity: 0.75; }
     .score-input:focus { outline: none; border-color: var(--gold); }
     .match-status {
       font-size: 0.78rem;
@@ -294,6 +299,39 @@
     .rules-box h3 { color: #fff; margin-bottom: 8px; }
     .rules-box ul { padding-left: 18px; display: grid; gap: 6px; }
 
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.78);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 390px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+    }
+    .modal h3 { margin-bottom: 8px; color: var(--gold); }
+    .modal p { font-size: 0.86rem; color: var(--muted); margin-bottom: 12px; }
+    .modal input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: #fff;
+      font-size: 1rem;
+      margin-bottom: 12px;
+    }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
     @media (max-width: 640px) {
       .scoreboard { grid-template-columns: 1fr; }
       .vs-pill { display: none; }
@@ -308,14 +346,16 @@
   <p>2-Day Bangla-Rule Doubles League • Dec 25–26, 2026 (7:00 PM) • Haji Omar Ali Housing Society, Narayanganj</p>
 </header>
 
-<div class="share-bar">
-  <div class="share-bar-inner">
+<div class="control-bar">
+  <div class="control-bar-inner">
     <div>
-      <span class="status-pill">🟢 Open Editing — Anyone can edit</span>
+      <span id="lock-pill" class="lock-pill locked">🔒 View Only</span>
       <div id="toast" class="toast"></div>
     </div>
     <div class="btn-group">
-      <button class="green" onclick="copyShareLink()">📋 Copy Updated Share Link</button>
+      <button id="edit-btn" class="primary" onclick="openPwdModal()">✏️ Edit</button>
+      <button id="save-btn" class="green" onclick="saveAndLock()" style="display:none;">💾 Save &amp; Lock</button>
+      <button onclick="loadRemoteState()">↻ Refresh</button>
     </div>
   </div>
 </div>
@@ -345,14 +385,11 @@
   <div class="section-title">
     <h2>1. Player Ranks &amp; Tiers</h2>
     <div class="btn-group">
-      <button onclick="shuffleTeams()">🎲 Shuffle Ranks</button>
-      <button onclick="resetRanks()">↩ Reset Default Ranks</button>
-      <button class="danger" onclick="clearScores()">🗑 Clear Scores</button>
+      <button class="edit-only" onclick="shuffleTeams()">🎲 Shuffle Ranks</button>
+      <button class="edit-only" onclick="resetRanks()">↩ Reset Default Ranks</button>
+      <button class="edit-only danger" onclick="clearScores()">🗑 Clear Scores</button>
     </div>
   </div>
-  <p style="font-size:0.86rem; color:var(--muted); margin-bottom:12px;">
-    Use <strong>▲ / ▼</strong> to reorder ranks or edit names directly. After making any change, tap <strong>Copy Updated Share Link</strong> and paste it into your group chat so everyone sees the exact same update.
-  </p>
 
   <div class="teams-grid">
     <div class="team-card t1">
@@ -385,7 +422,22 @@
 
 </div>
 
+<div id="pwd-modal" class="modal-backdrop" onclick="if(event.target===this)closePwdModal()">
+  <div class="modal">
+    <h3>🔑 Admin Password</h3>
+    <p>Enter your password to unlock editing.</p>
+    <input id="pwd-input" type="password" placeholder="Enter password" onkeydown="if(event.key==='Enter')unlockEdit()">
+    <div class="modal-actions">
+      <button onclick="closePwdModal()">Cancel</button>
+      <button class="primary" onclick="unlockEdit()">Unlock</button>
+    </div>
+  </div>
+</div>
+
 <script>
+  // Paste your Google Apps Script Web App URL here so everyone on the single GitHub Pages link sees the same saved scores.
+  const SYNC_URL = '';
+
   const DEFAULT_T1 = ['ইশতিয়াক (Ishtiaq)', 'মোয়াজ (Moaz)', 'জিদান (Zidan)', 'রেহান (Rehan)', 'সাকিব (Sakib)', 'তৌসিফ (Tousif)'];
   const DEFAULT_T2 = ['সাঈদ (Saeed)', 'ফাইয়াম (Faiyam)', 'রিয়াম (Riyam)', 'আরাফাত (Arafat)', 'মুদুল (Mudul)', 'রাব্বি (Rabbi)'];
 
@@ -420,37 +472,22 @@
     }
   ];
 
-  const STORAGE_KEY = 'badminton_league_open_share_v1';
+  const LOCAL_KEY = 'badminton_gh_pages_state_v1';
+  const PASS_TOKEN = 'cXdlcnR5MjYyMA=='; // qwerty2620
+
+  let editMode = false;
+  let adminPass = '';
   let state = { team1: [...DEFAULT_T1], team2: [...DEFAULT_T2], scores: {} };
 
-  function encodePayload(obj) {
-    const json = JSON.stringify(obj);
-    const bytes = new TextEncoder().encode(json);
-    let bin = '';
-    bytes.forEach((b) => { bin += String.fromCharCode(b); });
-    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    setTimeout(() => { if (el.textContent === msg) el.textContent = ''; }, 3500);
   }
 
-  function decodePayload(str) {
-    const padded = str.replace(/-/g, '+').replace(/_/g, '/');
-    const padLen = (4 - (padded.length % 4)) % 4;
-    const bin = atob(padded + '='.repeat(padLen));
-    const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
-    return JSON.parse(new TextDecoder().decode(bytes));
-  }
-
-  function loadInitialState() {
-    if (window.location.hash && window.location.hash.length > 1) {
-      try {
-        const parsed = decodePayload(window.location.hash.slice(1));
-        if (parsed && parsed.team1 && parsed.team2) {
-          state = parsed;
-          return;
-        }
-      } catch (e) {}
-    }
+  function loadLocal() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = localStorage.getItem(LOCAL_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && parsed.team1 && parsed.team2) state = parsed;
@@ -458,28 +495,104 @@
     } catch (e) {}
   }
 
-  function saveStateAndLink() {
+  function saveLocal() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      history.replaceState(null, '', '#' + encodePayload(state));
+      localStorage.setItem(LOCAL_KEY, JSON.stringify(state));
     } catch (e) {}
   }
 
-  function showToast(msg) {
-    const el = document.getElementById('toast');
-    el.textContent = msg;
-    setTimeout(() => { if (el.textContent === msg) el.textContent = ''; }, 3000);
+  async function loadRemoteState() {
+    if (!SYNC_URL) {
+      showToast('Showing saved browser data (add SYNC_URL for shared live updates).');
+      return;
+    }
+    try {
+      const res = await fetch(SYNC_URL, { cache: 'no-store' });
+      if (!res.ok) throw new Error();
+      const data = await res.json();
+      if (data && data.team1 && data.team2) {
+        state = data;
+        saveLocal();
+        renderAll();
+        showToast('Synced latest scoreline.');
+      }
+    } catch (e) {
+      showToast('Could not refresh; showing cached copy.');
+    }
   }
 
-  async function copyShareLink() {
-    saveStateAndLink();
-    const url = `${window.location.href.split('#')[0]}#${encodePayload(state)}`;
-    try {
-      await navigator.clipboard.writeText(url);
-      showToast('✅ Updated link copied! Share it in the group chat.');
-    } catch (e) {
-      prompt('Copy this link:', url);
+  async function saveAndLock() {
+    saveLocal();
+    if (SYNC_URL) {
+      try {
+        const res = await fetch(SYNC_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ password: adminPass, state })
+        });
+        const out = await res.json().catch(() => ({}));
+        if (out.ok === false) {
+          alert('Save rejected: wrong password.');
+          return;
+        }
+        showToast('Saved & published for everyone!');
+      } catch (e) {
+        showToast('Saved locally; server sync failed.');
+      }
+    } else {
+      showToast('Saved locally (add SYNC_URL so others see it).');
     }
+    editMode = false;
+    adminPass = '';
+    applyModeUI();
+  }
+
+  function openPwdModal() {
+    const inp = document.getElementById('pwd-input');
+    inp.value = '';
+    document.getElementById('pwd-modal').classList.add('open');
+    setTimeout(() => inp.focus(), 50);
+  }
+
+  function closePwdModal() {
+    document.getElementById('pwd-modal').classList.remove('open');
+  }
+
+  function unlockEdit() {
+    const pwd = document.getElementById('pwd-input').value.trim();
+    if (!pwd) return;
+    if (btoa(pwd) !== PASS_TOKEN) {
+      alert('Wrong password.');
+      return;
+    }
+    adminPass = pwd;
+    editMode = true;
+    closePwdModal();
+    applyModeUI();
+    showToast('Edit mode ON. Make changes, then click Save & Lock.');
+  }
+
+  function applyModeUI() {
+    const pill = document.getElementById('lock-pill');
+    const editBtn = document.getElementById('edit-btn');
+    const saveBtn = document.getElementById('save-btn');
+
+    if (editMode) {
+      pill.textContent = '✏️ Editing ON';
+      pill.className = 'lock-pill unlocked';
+      editBtn.style.display = 'none';
+      saveBtn.style.display = 'inline-block';
+    } else {
+      pill.textContent = '🔒 View Only';
+      pill.className = 'lock-pill locked';
+      editBtn.style.display = 'inline-block';
+      saveBtn.style.display = 'none';
+    }
+
+    document.querySelectorAll('.edit-only').forEach((el) => { el.disabled = !editMode; });
+    document.querySelectorAll('.player-row input, .rank-btns button, .score-input').forEach((el) => {
+      el.disabled = (el.dataset.forceDisabled === 'true') ? true : !editMode;
+    });
   }
 
   function getTier(idx) {
@@ -489,17 +602,17 @@
   }
 
   function movePlayer(teamKey, idx, dir) {
+    if (!editMode) return;
     const arr = state[teamKey];
     const target = idx + dir;
     if (target < 0 || target >= arr.length) return;
     [arr[idx], arr[target]] = [arr[target], arr[idx]];
-    saveStateAndLink();
     renderAll();
   }
 
   function updateName(teamKey, idx, val) {
+    if (!editMode) return;
     state[teamKey][idx] = val;
-    saveStateAndLink();
     renderFixtures();
   }
 
@@ -511,30 +624,30 @@
   }
 
   function shuffleTeams() {
+    if (!editMode) return;
     shuffleArray(state.team1);
     shuffleArray(state.team2);
-    saveStateAndLink();
     renderAll();
   }
 
   function resetRanks() {
+    if (!editMode) return;
     state.team1 = [...DEFAULT_T1];
     state.team2 = [...DEFAULT_T2];
-    saveStateAndLink();
     renderAll();
   }
 
   function clearScores() {
+    if (!editMode) return;
     if (!confirm('Clear all entered match scores?')) return;
     state.scores = {};
-    saveStateAndLink();
     renderAll();
   }
 
   function updateScore(matchId, side, value) {
+    if (!editMode) return;
     if (!state.scores[matchId]) state.scores[matchId] = { t1: '', t2: '' };
     state.scores[matchId][side] = value === '' ? '' : Math.max(0, Math.min(15, parseInt(value, 10) || 0));
-    saveStateAndLink();
     updateScoreboardAndStatuses();
   }
 
@@ -560,12 +673,12 @@
 
       const up = document.createElement('button');
       up.textContent = '▲';
-      up.disabled = idx === 0;
+      up.dataset.forceDisabled = idx === 0 ? 'true' : 'false';
       up.onclick = () => movePlayer(teamKey, idx, -1);
 
       const down = document.createElement('button');
       down.textContent = '▼';
-      down.disabled = idx === 5;
+      down.dataset.forceDisabled = idx === 5 ? 'true' : 'false';
       down.onclick = () => movePlayer(teamKey, idx, 1);
 
       btns.appendChild(up);
@@ -688,11 +801,12 @@
     renderTeamList('team1', 'team1-list');
     renderTeamList('team2', 'team2-list');
     renderFixtures();
+    applyModeUI();
   }
 
-  loadInitialState();
+  loadLocal();
   renderAll();
-  saveStateAndLink();
+  loadRemoteState();
 </script>
 </body>
 </html>
